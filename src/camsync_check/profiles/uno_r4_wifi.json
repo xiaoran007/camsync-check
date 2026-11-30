@@ -23,6 +23,10 @@
   "mapping_reference": "https://github.com/arduino/ArduinoCore-renesas/blob/1.6.0/libraries/Arduino_LED_Matrix/src/Arduino_LED_Matrix.h",
   "protocol": "r4-rowmajor96-v2",
   "slot_us": 250,
+  "manual_quick_check": {
+    "protocol": "r4-rowmajor96-manual20-v1",
+    "slot_us": 20
+  },
   "scan_order": [
     0,
     1,

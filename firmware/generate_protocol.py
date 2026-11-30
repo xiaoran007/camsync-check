@@ -10,13 +10,18 @@ profile = json.loads((Path(env.subst("$PROJECT_DIR")).parent /
 order = profile["scan_order"]
 if order != list(range(96)) or profile["slot_us"] != 250 or profile["protocol"] != "r4-rowmajor96-v2":
     raise ValueError("Expected row-major LEDs 0 through 95 at 250 us")
+timing = profile
+if env.subst("$PIOENV") == "uno_r4_wifi_quick":
+    timing = profile["manual_quick_check"]
+    if timing != {"protocol": "r4-rowmajor96-manual20-v1", "slot_us": 20}:
+        raise ValueError("Expected the 20 us manual quick-check protocol")
 directory = Path(env.subst("$BUILD_DIR")) / "generated"
 directory.mkdir(parents=True, exist_ok=True)
 header = directory / "optical_protocol.h"
 content = ("// Generated from the target profile; do not edit.\n#pragma once\n#include <stdint.h>\n"
            "namespace optical_protocol {\n"
-           f"constexpr uint32_t slot_us = {profile['slot_us']};\n"
-           f"constexpr const char *id = {json.dumps(profile['protocol'])};\n"
+           f"constexpr uint32_t slot_us = {timing['slot_us']};\n"
+           f"constexpr const char *id = {json.dumps(timing['protocol'])};\n"
            "constexpr uint8_t scan_order[96] = {" + ", ".join(map(str, order)) + "};\n}\n")
 if not header.exists() or header.read_text() != content:
     header.write_text(content)

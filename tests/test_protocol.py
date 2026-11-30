@@ -12,11 +12,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Environment:
-    def __init__(self, root):
+    def __init__(self, root, name):
         self.root = root
+        self.name = name
         self.includes = []
 
     def subst(self, variable):
+        if variable == '$PIOENV':
+            return self.name
         return str(self.root / ('firmware' if variable == '$PROJECT_DIR' else 'build'))
 
     def Append(self, CPPPATH):
@@ -24,11 +27,11 @@ class Environment:
 
 
 class ProtocolTests(unittest.TestCase):
-    def generate(self, root, profile):
+    def generate(self, root, profile, environment="uno_r4_wifi"):
         path = root / 'src/camsync_check/profiles/uno_r4_wifi.json'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(profile))
-        env = Environment(root)
+        env = Environment(root, environment)
         runpy.run_path(str(ROOT / 'firmware/generate_protocol.py'), init_globals={'Import': lambda _: None, 'env': env})
         return root / 'build/generated/optical_protocol.h'
 
@@ -51,3 +54,15 @@ class ProtocolTests(unittest.TestCase):
         for change in ({'protocol': 'r4-permuted96-v1'}, {'scan_order': list(reversed(range(96)))}, {'slot_us': 100}):
             with self.subTest(change=change), tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
                 self.generate(Path(directory), original | change)
+
+    def test_manual_build_uses_20_us_and_the_same_physical_order(self):
+        profile = json.loads((ROOT / 'src/camsync_check/profiles/uno_r4_wifi.json').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            normal = self.generate(root, profile).read_text()
+            quick = self.generate(root, profile, "uno_r4_wifi_quick").read_text()
+            self.assertEqual(quick, normal.replace("slot_us = 250;", "slot_us = 20;")
+                             .replace("r4-rowmajor96-v2", "r4-rowmajor96-manual20-v1"))
+            profile["manual_quick_check"]["slot_us"] = 250
+            with self.assertRaisesRegex(ValueError, "20 us"):
+                self.generate(root, profile, "uno_r4_wifi_quick")
