@@ -37,7 +37,7 @@ class BoardTests(unittest.TestCase):
                          ["monitor", "--port", "COM4", "--config", "baudrate=115200"])
 
     def test_missing_and_blank_ports_are_rejected(self) -> None:
-        for action in ("upload", "monitor"):
+        for action in ("upload", "upload-quick", "monitor"):
             for port in ("", "  "):
                 with self.subTest(action=action, port=port), self.assertRaisesRegex(ValueError, "PORT is required"):
                     board.command(action, self.root, "uno_r4_wifi", port)
@@ -138,6 +138,20 @@ class MakeIntegrationTests(unittest.TestCase):
                 result = self.make(target, f"PORT={port}")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(json.loads(self.record.read_text()), expected)
+
+    def test_quick_upload_requires_its_own_binary(self) -> None:
+        missing = self.make("upload-quick", "PORT=COM7")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("make firmware-quick", missing.stderr)
+        self.assertFalse(self.record.exists())
+        quick = self.firmware.parents[1] / "uno_r4_wifi_quick/firmware.bin"
+        quick.parent.mkdir()
+        quick.write_bytes(b"quick target")
+        result = self.make("upload-quick", "PORT=COM7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.record.read_text()),
+                         ["upload", "--fqbn", "arduino:renesas_uno:unor4wifi", "--port", "COM7",
+                          "--input-file", str(quick.resolve())])
 
     def test_missing_port_fails_before_upload(self) -> None:
         result = self.make("upload", "PORT=")

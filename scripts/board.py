@@ -21,17 +21,20 @@ def command(action: str, root: Path, board: str, port: str) -> list[str]:
         raise ValueError(f"PORT is required. Run 'make ports', then 'make {action} PORT=...'")
     if action == "monitor":
         return ["monitor", "--port", port, "--config", "baudrate=115200"]
-    if action != "upload":
+    if action not in ("upload", "upload-quick"):
         raise ValueError(f"Unknown board action: {action}")
-    firmware = root / "firmware" / ".pio" / "build" / board / "firmware.bin"
+    quick = action == "upload-quick"
+    environment = "uno_r4_wifi_quick" if quick else board
+    firmware = root / "firmware" / ".pio" / "build" / environment / "firmware.bin"
     if not firmware.is_file() or firmware.stat().st_size == 0:
-        raise ValueError(f"Firmware is missing or empty: {firmware}. Run 'make firmware' first")
+        build = "make firmware-quick" if quick else "make firmware"
+        raise ValueError(f"Firmware is missing or empty: {firmware}. Run '{build}' first")
     return ["upload", "--fqbn", FQBN, "--port", port, "--input-file", str(firmware)]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("ports", "upload", "monitor"))
+    parser.add_argument("action", choices=("ports", "upload", "upload-quick", "monitor"))
     args = parser.parse_args(argv)
     try:
         arguments = command(args.action, ROOT, os.environ.get("BOARD", "uno_r4_wifi"),
@@ -40,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
         if executable is None:
             raise ValueError("Arduino CLI was not found. Install it on the host as described in "
                              "README.md, or set ARDUINO_CLI to its executable path")
-        if args.action == "upload":
+        if arguments[0] == "upload":
             print(f"Uploading existing RA4M1 firmware: {arguments[-1]} -> {os.environ['PORT']}",
                   file=sys.stderr, flush=True)
         # Inherit terminal streams so upload progress and the interactive monitor remain visible.

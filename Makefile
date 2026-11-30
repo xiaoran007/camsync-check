@@ -9,13 +9,15 @@ export BOARD PORT ARDUINO_CLI
 COMPOSE = $(DOCKER) compose -f "$(CURDIR)/.devcontainer/compose.yaml"
 RUN = $(COMPOSE) run --rm --no-deps --user "$$(id -u):$$(id -g)" firmware
 
-.PHONY: help image dev firmware ports upload monitor test
+.PHONY: help image dev firmware firmware-quick ports upload upload-quick monitor test
 
 help:
 	@printf '%s\n' \
 	  'make image                  Build the firmware environment' \
 	  'make dev                    Open a shell in that environment' \
 	  'make firmware [BOARD=...]   Compile firmware inside the container' \
+	  'make firmware-quick         Compile the standalone 20 us visual target' \
+	  'make upload-quick PORT=...  Upload the visual target from the host' \
 	  'make ports                  List connected boards on the host' \
 	  'make upload PORT=...        Upload the existing firmware from the host' \
 	  'make monitor PORT=...       Open the host serial monitor at 115200 baud' \
@@ -30,7 +32,10 @@ dev: image
 firmware: image
 	$(RUN) pio run -d firmware -e "$(BOARD)"
 
-ports upload monitor:
+firmware-quick: image
+	$(RUN) pio run -d firmware -e uno_r4_wifi_quick
+
+ports upload upload-quick monitor:
 	@.venv/bin/python scripts/board.py $@
 
 test:
