@@ -10,6 +10,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 FQBN = "arduino:renesas_uno:unor4wifi"
+UPLOAD_ENVIRONMENTS = {
+    "upload": "uno_r4_wifi",
+    "upload-quick": "uno_r4_wifi_quick",
+    "upload-fine": "uno_r4_wifi_fine",
+}
 
 
 def command(action: str, root: Path, board: str, port: str) -> list[str]:
@@ -21,20 +26,19 @@ def command(action: str, root: Path, board: str, port: str) -> list[str]:
         raise ValueError(f"PORT is required. Run 'make ports', then 'make {action} PORT=...'")
     if action == "monitor":
         return ["monitor", "--port", port, "--config", "baudrate=115200"]
-    if action not in ("upload", "upload-quick"):
+    if action not in UPLOAD_ENVIRONMENTS:
         raise ValueError(f"Unknown board action: {action}")
-    quick = action == "upload-quick"
-    environment = "uno_r4_wifi_quick" if quick else board
+    environment = UPLOAD_ENVIRONMENTS[action]
     firmware = root / "firmware" / ".pio" / "build" / environment / "firmware.bin"
     if not firmware.is_file() or firmware.stat().st_size == 0:
-        build = "make firmware-quick" if quick else "make firmware"
+        build = "make firmware" + action.removeprefix("upload")
         raise ValueError(f"Firmware is missing or empty: {firmware}. Run '{build}' first")
     return ["upload", "--fqbn", FQBN, "--port", port, "--input-file", str(firmware)]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("ports", "upload", "upload-quick", "monitor"))
+    parser.add_argument("action", choices=("ports", "monitor", *UPLOAD_ENVIRONMENTS))
     args = parser.parse_args(argv)
     try:
         arguments = command(args.action, ROOT, os.environ.get("BOARD", "uno_r4_wifi"),

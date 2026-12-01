@@ -19,19 +19,24 @@ The built-in B0267 profile expects **5120 × 800 uint8 grayscale frames**, with 
 
 ### Visual check by counting LEDs
 
-Build with `make firmware-quick`, find the board with `make ports`, then run
-`make upload-quick PORT=/dev/cu.usbmodemXXXX` using the actual port. The target
-starts sweeping on power-up. A serial `?` reports `r4-rowmajor96-manual20-v1`.
+Set both cameras to **1/5000 s (200 µs)**. Choose a firmware, run its build command,
+then use `make ports` to find the port for its upload command.
 
-Set both cameras to **1/5000 s (200 µs)** and photograph the same sweep in a paired
-frame. One LED is selected every **20 µs (50 kHz)**. All 96 repeat in **1.92 ms
-(520.8 Hz)**. Expect about ten consecutive lights, with partly lit endpoints.
+| Slot | Build | Upload (append `PORT=…`) | Step rate | Repeat period | Lit LEDs |
+| --- | --- | --- | ---: | ---: | ---: |
+| 20 µs | `make firmware-quick` | `make upload-quick` | 50 kHz | 1.92 ms | about 10 |
+| 5 µs | `make firmware-fine` | `make upload-fine` | 200 kHz | 480 µs | about 40 |
+
+The target starts sweeping on power-up. Send `?` to check `slot_us`. The 5 µs
+build reports `r4-rowmajor96-manual5-v1`. A 1/1000 s exposure spans more than
+two full cycles in this mode and hides the boundary.
 In each image orient the board like the [reference photo](src/camsync_check/references/uno_r4_wifi.png),
 number the LEDs 0–95 left to right, top to bottom, and find the first lit LED
 after the dark gap. Count how far that start moved from camera A to B along the
-scan. A start of 31 in A and 32 in B means B started roughly 20 µs later.
+scan. A start of 31 in A and 32 in B means B started roughly one slot later.
 From 95 to 0 is also one step forward. Use the shorter signed displacement only
-when the offset is independently known to be below 0.96 ms in magnitude.
+when the offset is independently known to be below half a cycle in magnitude
+(960 µs for the 20 µs build, 240 µs for the 5 µs build).
 Matching starts mean no visible slot shift. Dim or clipped edges make a one-slot
 call uncertain. Use the 250 µs build below for the offline CLI.
 

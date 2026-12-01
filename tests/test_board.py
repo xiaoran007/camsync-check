@@ -37,7 +37,7 @@ class BoardTests(unittest.TestCase):
                          ["monitor", "--port", "COM4", "--config", "baudrate=115200"])
 
     def test_missing_and_blank_ports_are_rejected(self) -> None:
-        for action in ("upload", "upload-quick", "monitor"):
+        for action in ("upload", "upload-quick", "upload-fine", "monitor"):
             for port in ("", "  "):
                 with self.subTest(action=action, port=port), self.assertRaisesRegex(ValueError, "PORT is required"):
                     board.command(action, self.root, "uno_r4_wifi", port)
@@ -158,6 +158,24 @@ class MakeIntegrationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("PORT is required", result.stderr)
         self.assertFalse(self.record.exists())
+
+    def test_fine_upload_with_standard_and_quick_binaries_present(self) -> None:
+        build = self.firmware.parents[1]
+        quick = build / "uno_r4_wifi_quick/firmware.bin"
+        quick.parent.mkdir()
+        quick.write_bytes(b"quick")
+        missing = self.make("upload-fine", "PORT=COM7")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("make firmware-fine", missing.stderr)
+        self.assertFalse(self.record.exists())
+        fine = build / "uno_r4_wifi_fine/firmware.bin"
+        fine.parent.mkdir()
+        fine.write_bytes(b"fine")
+        result = self.make("upload-fine", "PORT=COM7")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(self.record.read_text()),
+                         ["upload", "--fqbn", "arduino:renesas_uno:unor4wifi", "--port", "COM7",
+                          "--input-file", str(fine.resolve())])
 
     def test_make_reports_upload_failure_without_retry(self) -> None:
         self.environment["CLI_EXIT"] = "7"
