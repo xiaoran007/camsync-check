@@ -66,3 +66,17 @@ class ProtocolTests(unittest.TestCase):
             profile["manual_quick_check"]["slot_us"] = 250
             with self.assertRaisesRegex(ValueError, "20 us"):
                 self.generate(root, profile, "uno_r4_wifi_quick")
+
+    def test_fine_build_has_480_us_cycle_in_physical_order(self):
+        profile = json.loads((ROOT / 'src/camsync_check/profiles/uno_r4_wifi.json').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            header = self.generate(root, profile, "uno_r4_wifi_fine").read_text()
+            order = list(map(int, re.search(r'scan_order\[96\] = \{([^}]+)\}', header)[1].split(',')))
+            slot_us = int(re.search(r'slot_us = (\d+);', header)[1])
+            self.assertIn('"r4-rowmajor96-manual5-v1"', header)
+            self.assertEqual(order, list(range(96)))
+            self.assertEqual(len(order) * slot_us, 480)
+            profile["manual_fine_check"]["protocol"] = "r4-rowmajor96-manual20-v1"
+            with self.assertRaisesRegex(ValueError, "5 us"):
+                self.generate(root, profile, "uno_r4_wifi_fine")

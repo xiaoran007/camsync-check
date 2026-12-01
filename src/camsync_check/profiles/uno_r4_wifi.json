@@ -27,6 +27,10 @@
     "protocol": "r4-rowmajor96-manual20-v1",
     "slot_us": 20
   },
+  "manual_fine_check": {
+    "protocol": "r4-rowmajor96-manual5-v1",
+    "slot_us": 5
+  },
   "scan_order": [
     0,
     1,

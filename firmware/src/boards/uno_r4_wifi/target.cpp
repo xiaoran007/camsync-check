@@ -19,10 +19,30 @@ constexpr uint8_t corners[] = {0, 11, 95, 84};
 bool ready = false;
 uint32_t clock_hz = 0;
 
+// ArduinoCore-renesas 1.6.0 turnLed(): cache the source and sink register
+// addresses before starting the 200 kHz timer. matrix.off() blanks both ports.
+struct LedPins {
+    volatile uint32_t *source;
+    volatile uint32_t *sink;
+};
+LedPins sweep_pins[led_count];
+
+volatile uint32_t *pin_register(uint8_t matrix_pin) {
+    const bsp_io_port_pin_t pin = g_pin_cfg[pin_zero_index + matrix_pin].pin;
+    return &R_PFS->PORT[pin >> 8].PIN[pin & 0xff].PmnPFS;
+}
+
 void tick(timer_callback_args_t *) {
     const Mode mode = active_mode;
     if (mode == Mode::sweep) {
-        matrix.on(optical_protocol::scan_order[next_led]);
+        if constexpr (slot_us == 5) {
+            const LedPins &led = sweep_pins[next_led];
+            matrix.off(0);
+            *led.source = IOPORT_CFG_PORT_DIRECTION_OUTPUT | IOPORT_CFG_PORT_OUTPUT_HIGH;
+            *led.sink = IOPORT_CFG_PORT_DIRECTION_OUTPUT | IOPORT_CFG_PORT_OUTPUT_LOW;
+        } else {
+            matrix.on(optical_protocol::scan_order[next_led]);
+        }
     } else if (mode == Mode::corners && next_led == 0) {
         matrix.on(corners[corner_index]);
     } else {
@@ -41,6 +61,12 @@ void tick(timer_callback_args_t *) {
 
 bool begin() {
     matrix.off(0);
+    if constexpr (slot_us == 5) {
+        for (uint8_t slot = 0; slot < led_count; ++slot) {
+            const auto &pair = pins[optical_protocol::scan_order[slot]];
+            sweep_pins[slot] = {pin_register(pair[0]), pin_register(pair[1])};
+        }
+    }
     uint8_t type = GPT_TIMER;
     const int8_t channel = FspTimer::get_available_timer(type);
     if (channel < 0 || type != GPT_TIMER) {

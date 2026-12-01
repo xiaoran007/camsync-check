@@ -11,10 +11,15 @@ order = profile["scan_order"]
 if order != list(range(96)) or profile["slot_us"] != 250 or profile["protocol"] != "r4-rowmajor96-v2":
     raise ValueError("Expected row-major LEDs 0 through 95 at 250 us")
 timing = profile
-if env.subst("$PIOENV") == "uno_r4_wifi_quick":
-    timing = profile["manual_quick_check"]
-    if timing != {"protocol": "r4-rowmajor96-manual20-v1", "slot_us": 20}:
-        raise ValueError("Expected the 20 us manual quick-check protocol")
+environment = env.subst("$PIOENV")
+if environment != "uno_r4_wifi":
+    profile_key, slot_us = {
+        "uno_r4_wifi_quick": ("manual_quick_check", 20),
+        "uno_r4_wifi_fine": ("manual_fine_check", 5),
+    }[environment]
+    timing = profile[profile_key]
+    if timing != {"protocol": f"r4-rowmajor96-manual{slot_us}-v1", "slot_us": slot_us}:
+        raise ValueError(f"Expected the {slot_us} us visual check protocol")
 directory = Path(env.subst("$BUILD_DIR")) / "generated"
 directory.mkdir(parents=True, exist_ok=True)
 header = directory / "optical_protocol.h"
