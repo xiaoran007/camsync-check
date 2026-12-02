@@ -9,7 +9,7 @@ python3 -m venv .venv                 # One-time bootstrap with your approved in
 .venv/bin/python -m pip install -e .
 ```
 
-All subsequent Python work uses `.venv/bin/python`. Runtime dependencies are NumPy, OpenCV headless, and tqdm. SIFT requires no model downloads or extra training dependencies. Do not search conda or silently substitute another interpreter.
+All subsequent Python work uses `.venv/bin/python`. Runtime dependencies are NumPy and OpenCV headless. The pair reader runs locally with no model downloads.
 
 ## Firmware environment
 
@@ -45,7 +45,7 @@ Replace the example port with the reported device. Set `ARDUINO_CLI=/path/to/ard
 
 Upload writes the existing binary to RA4M1 and replaces its current application, retaining the ESP32-S3 bridge firmware. It does not rebuild; run `make firmware` after source changes. Close the monitor before uploading. If necessary, double-press RESET just after power-up, query ports again, and retry. See the [official board datasheet](https://docs-content.arduino.cc/resources/datasheets/ABX00087-datasheet.pdf) and [Arduino CLI upload reference](https://docs.arduino.cc/arduino-cli/commands-reference/arduino-cli_upload).
 
-Serial uses 115200 baud. `?` reports protocol, timer clock, period counts, readiness, mode, and ISR count; `s` selects measurement, `c` corner diagnostics, and `d` dark. V2 status must identify `r4-rowmajor96-v2`. The firmware runs immediately after boot without waiting for serial. The user reported successful v1 flashing; v2 has been compiled but not flashed or physically validated by this implementation run.
+Serial uses 115200 baud. `?` reports protocol, timer clock, period counts, readiness, mode, and ISR count. In the 250 µs firmware, `s` selects the sweep, `c` runs the corner diagnostic, and `d` turns the matrix off. The firmware starts sweeping after boot. Compare the reported mode with the [capture settings](configuration.md#capture-metadata).
 
 ## Tests
 
@@ -54,24 +54,20 @@ make test
 make firmware
 ```
 
-`make test` uses standard-library `unittest`; it requires no extra test framework. Coverage includes upload/monitor commands, protocol generation, configuration and custom profiles, SIFT localization, rotation/reflection/perspective, noise, partial LED visibility, timing bounds, invalid patterns, and full dual-B0267 CLI reports. End-to-end fixtures integrate known LED pulses into synthetic exposures independently of production decoding. Fake upload tools never access hardware.
+`make test` uses standard-library `unittest`. Tests cover upload and monitor commands, protocol generation, camera profiles, matrix localization, phase decoding, and pair-reader output. End-to-end fixtures use synthetic exposures with known timing. Fake upload tools never access hardware.
 
 Use affected tests while developing and run the complete suite before finishing a change. Regression tests accompany fixes. Remaining validation includes real captures across cameras/scenes, installed firmware behavior, ISR latency, electrical effects, and optical timing accuracy. Synthetic success and compiler success do not validate those properties. GPU inference, training, and benchmarking are not part of this implementation.
 
-## Reference maintenance
+## Orientation photograph
 
-The built-in image is Arduino's unmodified `featured.png` from `arduino/docs-content` commit `e0be49c2e6dfcf68923c3ddba166a982cea0c68a`. [Reference metadata](../src/camsync_check/references/uno_r4_wifi.json) records the source, creator, SHA-256, and license. The image and upstream license are packaged for offline use under CC BY-SA 4.0; code retains its repository license. The separate annotations were added by this project.
-
-The canonical view has USB on the left, digital headers along the top, and the LED matrix at the lower right. Its LED centers 0, 11, 95, 84 are annotated in that order. Feature masks exclude the matrix, background, and major raised parts; avoid relying on cables, changing lights, or connector tops for planar geometry.
-
-For another reference, photograph the same board revision sharply, preferably with the matrix dark and a near-front view. Annotate the four physical corner LED centers once, specify image dimensions, and select stable PCB texture. Preserve source and licensing information. Test transformed views and independent camera captures before distributing a revised reference. Neither template self-matching nor synthetic warping of the same image demonstrates cross-camera reliability. A custom template is an explicit configuration choice, not a silent fallback.
+The orientation photograph is Arduino's unmodified `featured.png` from `arduino/docs-content` commit `e0be49c2e6dfcf68923c3ddba166a982cea0c68a`. [Reference metadata](../src/camsync_check/references/uno_r4_wifi.json) records its source, creator, SHA-256, and license. Its canonical view has USB on the left, digital headers along the top, and the LED matrix at the lower right. The photograph and upstream license are kept under CC BY-SA 4.0.
 
 ## Layout and documentation
 
 - `firmware/`: PlatformIO project and board-specific timer/GPIO code.
-- `src/camsync_check/`: offline analysis and thin CLI; profiles and reference assets ship inside the package.
+- `src/camsync_check/`: offline pair analysis, CLI, profiles, and orientation photograph.
+- `scripts/read_target_pair.py`: repository entry point for the pair reader.
 - `scripts/board.py`: host upload/monitor orchestration.
 - `tests/`: automated tests and deterministic fixture generators.
-- `configs/`: user-editable run examples.
 
 README is the user entry point. Detailed configuration belongs in `configuration.md`, development/setup here, and measurement reasoning in `design.md`. Keep contributor rules in root `AGENTS.md`. Captures, private settings, results, `.venv`, and caches stay out of Git. Use small English commits; do not push automatically.

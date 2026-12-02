@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "camsync-check"
-version = "0.2.0"
+version = "0.3.0"
 description = "Optical timing analysis for multi-camera synchronization checks"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,7 +12,6 @@ license = { file = "LICENSE" }
 dependencies = [
     "numpy>=1.26,<3",
     "opencv-python-headless>=4.8,<5",
-    "tqdm>=4.66,<5",
 ]
 
 [project.scripts]
