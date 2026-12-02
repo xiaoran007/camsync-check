@@ -16,3 +16,4 @@ outputs/
 !.vscode/
 .vscode/*
 !.vscode/extensions.json
+results/
