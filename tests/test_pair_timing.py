@@ -86,6 +86,15 @@ class PairTimingTests(unittest.TestCase):
         self.assertEqual(reading.first_slot, 4)
         self.assertEqual(reading.integration_reason, "ambiguous_edge")
 
+    def test_integrates_weak_slots_omitted_by_bright_spot_detection(self) -> None:
+        view, lit = exposure(478.75, 102.5, 5)
+        lit[[95, 20]] = False
+        reading = read_edges(view, CENTERS, lit, 5)
+        self.assertEqual((reading.first_slot, reading.last_slot), (0, 19))
+        self.assertEqual((reading.integration_first_slot, reading.integration_last_slot), (95, 20))
+        self.assertAlmostEqual(reading.start_phase_us, 478.75)
+        self.assertAlmostEqual(reading.end_phase_us, 101.25)
+
     def test_half_cycle_sign_is_ambiguous(self) -> None:
         slot_us = 20
         left_pixels, left_lit = exposure(2.25 * slot_us, 20 * slot_us, slot_us)

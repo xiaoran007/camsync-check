@@ -23,6 +23,8 @@ class EdgeReading:
     last_fraction: float | None = None
     full_signal: float | None = None
     dark_signal: float | None = None
+    integration_first_slot: int | None = None
+    integration_last_slot: int | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -36,6 +38,8 @@ class EdgeReading:
             "integration": {
                 "status": "invalid" if self.integration_reason else "valid",
                 "reason": self.integration_reason,
+                "first_slot": self.integration_first_slot,
+                "last_slot": self.integration_last_slot,
                 "start_phase_us": self.start_phase_us,
                 "end_phase_us": self.end_phase_us,
                 "first_fraction": self.first_fraction,
@@ -76,6 +80,23 @@ def _sample(view: np.ndarray, centers_xy: np.ndarray) -> tuple[np.ndarray, np.nd
         signals[index] = np.mean(core) - np.median(background)
         clipped[index] = np.any(core == 255)
     return signals, clipped
+
+
+def _integrated_boundary(index: int, direction: int, signals: np.ndarray, clipped: np.ndarray,
+                         contrast: float, noise_floor: float) -> tuple[int, float] | None:
+    adjacent = (index + direction) % LED_COUNT
+    threshold = max(noise_floor, 0.2 * contrast)
+    if clipped[adjacent]:
+        return None
+    if signals[adjacent] > threshold:
+        # The spot detector can miss a partial pulse just outside a full slot.
+        # Two successive partial pulses on the same boundary are ambiguous.
+        beyond = (adjacent + direction) % LED_COUNT
+        if (signals[index] < 0.9 * contrast or signals[adjacent] >= 0.6 * contrast
+                or clipped[beyond] or signals[beyond] > threshold):
+            return None
+        index = adjacent
+    return index, min(1.0, float(signals[index] / contrast))
 
 
 def read_edges(view: np.ndarray, centers_xy: np.ndarray, lit: np.ndarray, slot_us: int) -> EdgeReading:
@@ -123,25 +144,29 @@ def read_edges(view: np.ndarray, centers_xy: np.ndarray, lit: np.ndarray, slot_u
         return EdgeReading(first, last, count, integration_reason="insufficient_contrast",
                            full_signal=full_signal, dark_signal=dark_signal)
 
-    edge_signals = signals[[first, last]] - dark_signal
-    if np.any(edge_signals <= noise_floor):
+    signals -= dark_signal
+    if np.any(signals[[first, last]] <= noise_floor):
         return EdgeReading(first, last, count, integration_reason="uncertain_edge_brightness",
                            full_signal=full_signal, dark_signal=dark_signal)
-    adjacent = [(first - 1) % LED_COUNT, (last + 1) % LED_COUNT]
-    if np.any(clipped[adjacent]) or np.any(signals[adjacent] - dark_signal > max(noise_floor, 0.2 * contrast)):
+    integrated_first = _integrated_boundary(first, -1, signals, clipped, contrast, noise_floor)
+    integrated_last = _integrated_boundary(last, 1, signals, clipped, contrast, noise_floor)
+    if integrated_first is None or integrated_last is None:
         return EdgeReading(first, last, count, integration_reason="ambiguous_edge",
                            full_signal=full_signal, dark_signal=dark_signal)
 
-    first_fraction, last_fraction = map(float, np.clip(edge_signals / contrast, 0, 1))
+    first_index, first_fraction = integrated_first
+    last_index, last_fraction = integrated_last
     period_us = LED_COUNT * slot_us
     return EdgeReading(
         first, last, count,
-        start_phase_us=((first + 1 - first_fraction) * slot_us) % period_us,
-        end_phase_us=((last + last_fraction) * slot_us) % period_us,
+        start_phase_us=((first_index + 1 - first_fraction) * slot_us) % period_us,
+        end_phase_us=((last_index + last_fraction) * slot_us) % period_us,
         first_fraction=first_fraction,
         last_fraction=last_fraction,
         full_signal=full_signal,
         dark_signal=dark_signal,
+        integration_first_slot=first_index,
+        integration_last_slot=last_index,
     )
 
 
